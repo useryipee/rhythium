@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rhythium</title>
+<style>
+body {
+  margin: 0;
+  background: black;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+}
+canvas {
+  background: #111;
+  display: block;
+  margin: 0 auto;
+}
+#ui {
+  margin-top: 10px;
+}
+#judgement {
+  font-size: 24px;
+  height: 30px;
+}
+</style>
+</head>
+<body>
+
+<h1>Rhythium</h1>
+<canvas id="game" width="400" height="600"></canvas>
+
+<div id="ui">
+  <p>Score: <span id="score">0</span></p>
+  <p>Combo: <span id="combo">0</span></p>
+  <div id="judgement"></div>
+</div>
+
+<audio id="music" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const music = document.getElementById("music");
+
+let score = 0;
+let combo = 0;
+let judgementText = "";
+let judgementTimer = 0;
+
+const notes = [];
+
+// CREATE NOTES (random positions)
+for (let i = 1; i < 60; i++) {
+  notes.push({
+    time: i * 0.5,
+    x: Math.random() * (canvas.width - 80),
+    hit: false,
+    missed: false
+  });
+}
+
+function getTime() {
+  return music.currentTime;
+}
+
+function showJudgement(text) {
+  judgementText = text;
+  judgementTimer = 30;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const currentTime = getTime();
+
+  notes.forEach(note => {
+    if (note.hit) return;
+
+    const y = canvas.height - (note.time - currentTime) * 300;
+
+    if (y > canvas.height || y < -20) return;
+
+    ctx.fillStyle = "cyan";
+    ctx.fillRect(note.x, y, 80, 20);
+
+    // AUTO MISS
+    if (!note.hit && !note.missed && currentTime - note.time > 0.15) {
+      note.missed = true;
+      combo = 0;
+      score -= 50;
+      showJudgement("MISS");
+      updateUI();
+    }
+  });
+
+  // HIT LINE
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, canvas.height - 100, canvas.width, 5);
+
+  // JUDGEMENT TEXT
+  if (judgementTimer > 0) {
+    document.getElementById("judgement").textContent = judgementText;
+    judgementTimer--;
+  } else {
+    document.getElementById("judgement").textContent = "";
+  }
+
+  requestAnimationFrame(draw);
+}
+
+function tryHit() {
+  const currentTime = getTime();
+
+  let bestNote = null;
+  let bestDiff = 999;
+
+  for (let note of notes) {
+    if (note.hit) continue;
+
+    const diff = Math.abs(note.time - currentTime);
+
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestNote = note;
+    }
+  }
+
+  if (!bestNote) return;
+
+  if (bestDiff < 0.05) {
+    bestNote.hit = true;
+    combo++;
+    score += 300 * combo;
+    showJudgement("PERFECT");
+  } else if (bestDiff < 0.1) {
+    bestNote.hit = true;
+    combo++;
+    score += 150 * combo;
+    showJudgement("GOOD");
+  } else if (bestDiff < 0.15) {
+    bestNote.hit = true;
+    combo++;
+    score += 50 * combo;
+    showJudgement("OK");
+  } else {
+    combo = 0;
+    score -= 50;
+    showJudgement("MISS");
+  }
+
+  updateUI();
+}
+
+function updateUI() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("combo").textContent = combo;
+}
+
+// INPUTS
+window.addEventListener("keydown", e => {
+  if ([" ", "ArrowUp", "w", "W"].includes(e.key)) {
+    tryHit();
+  }
+});
+
+// CLICK = hit + start music
+canvas.addEventListener("click", () => {
+  tryHit();
+  music.play();
+});
+
+// START LOOP
+draw();
+</script>
+
+</body>
+</html>
